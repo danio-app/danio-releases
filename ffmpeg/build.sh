@@ -41,21 +41,31 @@ sha256() {
 	if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
 }
 
-# fetch <url> <file> <sha256>: downloads once, checks the hash.
+# fetch <file> <sha256> <url>...: downloads once, checks the hash; a
+# place that answers with something else (a page in its stead) is passed
+# over for the next.
 fetch() {
-	if [ ! -f "$2" ]; then
-		curl -fsSL --retry 3 -o "$2.part" "$1"
-		mv "$2.part" "$2"
-	fi
-	got=$(sha256 "$2")
-	[ "$got" = "$3" ] || die "$2: sha256 $got, want $3"
+	f=$1 want=$2
+	shift 2
+	if [ -f "$f" ] && [ "$(sha256 "$f")" = "$want" ]; then return; fi
+	for url; do
+		rm -f "$f" "$f.part"
+		curl -fsSL --retry 3 -o "$f.part" "$url" || { echo "build.sh: $url: download failed" >&2; continue; }
+		got=$(sha256 "$f.part")
+		if [ "$got" = "$want" ]; then mv "$f.part" "$f"; return; fi
+		echo "build.sh: $url: sha256 $got, want $want" >&2
+	done
+	rm -f "$f.part"
+	die "$f: no source gave sha256 $want"
 }
 
 sources() {
 	mkdir -p "$SRC"
 	cd "$SRC"
-	fetch "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz" "ffmpeg-$FFMPEG_VERSION.tar.xz" "$FFMPEG_SHA256"
-	fetch "https://zlib.net/fossils/zlib-$ZLIB_VERSION.tar.gz" "zlib-$ZLIB_VERSION.tar.gz" "$ZLIB_SHA256"
+	fetch "ffmpeg-$FFMPEG_VERSION.tar.xz" "$FFMPEG_SHA256" "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz"
+	# zlib's own releases on GitHub are the same archive
+	fetch "zlib-$ZLIB_VERSION.tar.gz" "$ZLIB_SHA256" "https://zlib.net/fossils/zlib-$ZLIB_VERSION.tar.gz" \
+		"https://github.com/madler/zlib/releases/download/v$ZLIB_VERSION/zlib-$ZLIB_VERSION.tar.gz"
 	if [ ! -f "x264-$X264_COMMIT.tar.gz" ]; then
 		rm -rf x264-git
 		git init -q x264-git

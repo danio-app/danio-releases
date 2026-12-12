@@ -1,9 +1,10 @@
 #!/bin/sh
 # Builds danio's FFmpeg: a small, fully static ffmpeg that only does what
 # danio asks of it (danio's 01-ARCHITECTURE §10). danio encodes each
-# rendered shot into a fragment with libx264 (or ProRes 4444), from PNG,
-# JPEG or TIFF frames, and joins the fragments with the concat demuxer
-# without encoding again; nothing else is built in. No hardware encoders:
+# rendered shot into a fragment with libx264, from PNG, JPEG or TIFF
+# frames, and joins the fragments with the concat demuxer without encoding
+# again; nothing else is built in. The mov demuxer is the one that reads
+# MP4. No hardware encoders:
 # fragments must all be libx264 to join, and a static build can't load a
 # driver's encoder anyway.
 #
@@ -28,7 +29,7 @@ FFMPEG_SHA256=8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e
 X264_COMMIT=b35605ace3ddf7c1a5d67a2eb553f034aef41d55 # the stable branch
 ZLIB_VERSION=1.3.2
 ZLIB_SHA256=bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16
-REVISION=1
+REVISION=2
 
 VERSION="$FFMPEG_VERSION-danio.$REVISION"
 NAME="ffmpeg-$VERSION"
@@ -155,10 +156,10 @@ PKG_CONFIG_PATH="$P/lib/pkgconfig" ./configure \
 	--enable-zlib --enable-libx264 \
 	--enable-protocol=file \
 	--enable-demuxer=image2,concat,mov \
-	--enable-decoder=png,mjpeg,tiff,h264,prores \
+	--enable-decoder=png,mjpeg,tiff,h264 \
 	--enable-parser=png,mjpeg,h264 \
-	--enable-encoder=libx264,prores_ks \
-	--enable-muxer=mp4,mov \
+	--enable-encoder=libx264 \
+	--enable-muxer=mp4 \
 	--enable-filter=pad,scale,format,null \
 	--enable-bsf=h264_mp4toannexb \
 	>"$B/configure.log" 2>&1 || { tail -40 "$B/configure.log" >&2; tail -60 ffbuild/config.log >&2; die "FFmpeg configure failed (log above)"; }

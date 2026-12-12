@@ -4,8 +4,8 @@
     check.py <ffmpeg> <version>
 
 It says the version it was built as, encodes three fragments from PNG
-frames with danio's parameters (H.264 with B-frames, and ProRes 4444), and
-joins the H.264 ones the way danio does: the concat demuxer, each fragment's
+frames with danio's parameters (H.264 with B-frames), and joins them the
+way danio does: the concat demuxer, each fragment's
 exact length given (its frames' durations, from the MP4), copying the
 stream. The film must have every frame, each exactly 1/24 s: a join that
 puts a fragment a little early or late shows up as one frame's duration
@@ -22,7 +22,6 @@ from fractions import Fraction
 H264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-profile:v", "high",
         "-bf", "2", "-g", "48", "-sc_threshold", "0",
         "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-f", "mp4"]
-PRORES = ["-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-vendor", "apl0", "-f", "mov"]
 
 
 def png(path, w, h, i):
@@ -98,11 +97,6 @@ def main():
         out = os.path.join(d, f"p{k}.mp4")
         run(exe, ["-framerate", "24", "-i", os.path.join(frames, "%08d.png")] + H264 + [out])
         parts.append(out)
-    run(exe, ["-framerate", "24", "-i", os.path.join(d, "s0", "%08d.png")] + PRORES + [os.path.join(d, "p.mov")])
-    scale, runs = video(os.path.join(d, "p.mov"))
-    if sum(c for c, _ in runs) != 8:
-        raise SystemExit(f"ProRes: frames {runs}")
-
     # the join, as danio writes the list: each fragment's end in whole
     # microseconds, rounded, and its duration up to there
     lst, at, prev = os.path.join(d, "list.txt"), Fraction(0), 0
@@ -118,7 +112,7 @@ def main():
     scale, runs = video(film)
     if len(runs) != 1 or runs[0][0] != 24 or Fraction(runs[0][1], scale) != Fraction(1, 24):
         raise SystemExit(f"film frames {runs} at 1/{scale} s: want 24 of 1/24 s")
-    print(f"{said}: fragments, ProRes and the join check out")
+    print(f"{said}: fragments and the join check out")
 
 
 main()
